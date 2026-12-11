@@ -1,7 +1,13 @@
 
 # Filament Frontend Menu
 
-A filament package for updating frontend page menu's
+A Filament plugin for creating, ordering and nesting your website's frontend menus.
+
+## Requirements
+
+| Package | PHP | Laravel | Filament |
+| --- | --- | --- | --- |
+| 1.x | 8.2+ | 10+ | 3 |
 
 ## Installation
 
@@ -18,16 +24,17 @@ php artisan frontend-menu:install
 
 ## Usage/Examples
 
-Add this into your Filament `PannelProvider` class `panel()`
+Add this into your Filament `PanelProvider` class `panel()`
 ```php
 use CWSPS154\FrontendMenu\FrontendMenuPlugin;
 
 $panel->plugins([FrontendMenuPlugin::make()]);
 ```
 
-You can limit the access to the resources
+You can limit access to the resource. Closures run on every request, so they can use the signed-in user. `canEdit` and `canDelete` closures also receive the menu item as `$record`.
 ```php
 use CWSPS154\FrontendMenu\FrontendMenuPlugin;
+use CWSPS154\FrontendMenu\Models\Menu;
 
 FrontendMenuPlugin::make()
     ->canViewAny(function () {
@@ -36,10 +43,10 @@ FrontendMenuPlugin::make()
     ->canCreate(function () {
         return true;
     })
-    ->canEdit(function () {
+    ->canEdit(function (?Menu $record) {
         return true;
     })
-    ->canDelete(function () {
+    ->canDelete(function (?Menu $record) {
         return true;
     })
 ```
@@ -74,7 +81,24 @@ return [
 ```
 For More details about the widget check this package `solution-forest/filament-tree`
 
-Using `get_menus()` you will all the menu's and it's child
+`get_menus()` returns the active top-level menus in order, with their active children loaded (up to `max-depth` levels):
+
+```blade
+<ul>
+    @foreach (get_menus() as $menu)
+        <li>
+            <a href="{{ $menu->url }}" @if ($menu->target) target="_blank" @endif>{{ $menu->title }}</a>
+            @if ($menu->children->isNotEmpty())
+                <ul>
+                    @foreach ($menu->children as $child)
+                        <li><a href="{{ $child->url }}">{{ $child->title }}</a></li>
+                    @endforeach
+                </ul>
+            @endif
+        </li>
+    @endforeach
+</ul>
+```
 
 ## Screenshots
 
