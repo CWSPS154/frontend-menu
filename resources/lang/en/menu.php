@@ -17,5 +17,11 @@ return [
     'status' => 'Status',
     'created.at' => 'Created At',
     'updated.at' => 'Updated At',
+    'locations' => 'Menu Locations',
+    'name' => 'Name',
+    'key' => 'Key',
+    'menu.items' => 'Menu Items',
+    'key.default.helper' => 'The default location key cannot be changed.',
+    'location.delete.blocked' => 'Move or delete its :count menu items first',
     'widget.menu' => 'Menu Tree',
 ];
