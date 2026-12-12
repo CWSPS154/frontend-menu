@@ -8,6 +8,7 @@
 
 namespace CWSPS154\FrontendMenu\Models;
 
+use CWSPS154\FrontendMenu\Support\MenuRepository;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -91,6 +92,25 @@ class Menu extends Model
                 static::query()->whereKey($descendantIds)->update(['menu_location_id' => $menu->menu_location_id]);
             }
         });
+
+        // Clear the cached trees of the item's location, and of its old location when it moved
+        // (moved descendants are bulk-updated above without events, so this covers them too).
+        static::saved(fn (Menu $menu) => $menu->forgetCachedTrees());
+        static::deleted(fn (Menu $menu) => $menu->forgetCachedTrees());
+    }
+
+    protected function forgetCachedTrees(): void
+    {
+        $locationIds = array_filter(array_unique([
+            $this->menu_location_id,
+            $this->getOriginal('menu_location_id'),
+        ]));
+
+        $repository = app(MenuRepository::class);
+
+        foreach (MenuLocation::query()->whereKey($locationIds)->pluck('key') as $key) {
+            $repository->forget((string) $key);
+        }
     }
 
     /**

@@ -10,6 +10,7 @@ namespace CWSPS154\FrontendMenu\Filament\Resources\MenuResource\Widgets;
 
 use CWSPS154\FrontendMenu\Models\Menu;
 use CWSPS154\FrontendMenu\Models\MenuLocation;
+use CWSPS154\FrontendMenu\Support\MenuRepository;
 use Filament\Forms\Components\TextInput;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -46,6 +47,19 @@ class MenuWidget extends BaseWidget
             ->value('id');
 
         return Menu::query()->where('menu_location_id', $locationId);
+    }
+
+    /**
+     * Drag-and-drop save. filament-tree saves each changed item through its model (so the model
+     * events clear the cache), but clear the location explicitly too in case that ever changes.
+     */
+    public function updateTree(?array $list = null): array
+    {
+        $result = parent::updateTree($list);
+
+        app(MenuRepository::class)->forget($this->location ?? MenuLocation::defaultKey());
+
+        return $result;
     }
 
     protected function getFormSchema(): array
