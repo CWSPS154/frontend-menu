@@ -12,6 +12,9 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Routing\Exceptions\UrlGenerationException;
+use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
 use RuntimeException;
 use SolutionForest\FilamentTree\Concern\ModelTree;
 use SolutionForest\FilamentTree\Support\Utils;
@@ -150,6 +153,48 @@ class Menu extends Model
     public function children(): HasMany
     {
         return $this->hasMany(Menu::class, 'parent_id');
+    }
+
+    /**
+     * Where this item links to. A URL item uses its URL in the current language (falling back to the
+     * default language); a route item uses its named route. Never throws: a broken route gives '#'.
+     */
+    protected function href(): Attribute
+    {
+        return Attribute::get(function (): string {
+            if ($this->link_type === self::LINK_ROUTE) {
+                try {
+                    return route((string) $this->route_name, $this->route_parameters ?? []);
+                } catch (UrlGenerationException|InvalidArgumentException $e) {
+                    Log::warning(sprintf(
+                        'Menu item [%s] has an unresolvable route [%s]: %s',
+                        $this->getKey(),
+                        $this->route_name,
+                        $e->getMessage(),
+                    ));
+
+                    return '#';
+                }
+            }
+
+            $url = $this->getTranslation('url', app()->getLocale());
+
+            return filled($url) ? (string) $url : '#';
+        });
+    }
+
+    /**
+     * Whether the link is an absolute URL pointing at another host.
+     */
+    public function isExternal(): bool
+    {
+        if ($this->link_type === self::LINK_ROUTE) {
+            return false;
+        }
+
+        $host = parse_url($this->href, PHP_URL_HOST);
+
+        return is_string($host) && strcasecmp($host, (string) parse_url(url('/'), PHP_URL_HOST)) !== 0;
     }
 
     public static function defaultParentKey(): ?int
