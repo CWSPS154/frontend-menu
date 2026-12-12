@@ -12,12 +12,16 @@ use Closure;
 use CWSPS154\FrontendMenu\Filament\Resources\MenuResource\Pages\ManageMenus;
 use CWSPS154\FrontendMenu\FrontendMenuServiceProvider;
 use CWSPS154\FrontendMenu\Models\Menu;
+use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
 use Filament\Forms;
-use Filament\Forms\Form;
 use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
 use Filament\Tables;
-use Filament\Tables\Actions\ActionGroup;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
@@ -33,10 +37,10 @@ class MenuResource extends Resource
 
     protected static ?string $cluster = null;
 
-    public static function form(Form $form): Form
+    public static function form(Schema $schema): Schema
     {
-        return $form
-            ->schema([
+        return $schema
+            ->components([
                 Forms\Components\TextInput::make('title')
                     ->label(__('frontend-menu::menu.title'))
                     ->required()
@@ -108,15 +112,15 @@ class MenuResource extends Resource
             ->filters([
                 //
             ])
-            ->actions([
+            ->recordActions([
                 ActionGroup::make([
-                    Tables\Actions\EditAction::make()->slideOver(),
-                    Tables\Actions\DeleteAction::make(),
+                    EditAction::make()->slideOver(),
+                    DeleteAction::make(),
                 ]),
             ])
-            ->bulkActions([
-                Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make()->visible(function () {
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make()->visible(function () {
                         return self::checkAccess('getCanDelete');
                     }),
                 ]),

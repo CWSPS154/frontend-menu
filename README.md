@@ -7,7 +7,14 @@ A Filament plugin for creating, ordering and nesting your website's frontend men
 
 | Package | PHP | Laravel | Filament |
 | --- | --- | --- | --- |
+| 2.x | 8.2+ | 11+ | 4 |
 | 1.x | 8.2+ | 10+ | 3 |
+
+Filament 3 projects should stay on `^1.0`.
+
+## Upgrading from 1.x
+
+Upgrade your application to Filament 4 first, then run `composer require cwsps154/frontend-menu:^2.0`. The plugin options, config and database are unchanged.
 
 ## Installation
 
