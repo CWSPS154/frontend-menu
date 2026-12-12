@@ -27,6 +27,7 @@ class FrontendMenuServiceProvider extends PackageServiceProvider
             ->hasMigrations(
                 [
                     'create_menus',
+                    'add_locations_and_translations_to_menus',
                 ]
             )
             ->hasInstallCommand(function (InstallCommand $command) {
