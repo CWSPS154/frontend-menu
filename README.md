@@ -12,9 +12,25 @@ A Filament plugin for creating, ordering and nesting your website's frontend men
 
 Filament 3 projects should stay on `^1.0`.
 
-## Upgrading from 1.x
+## Upgrading
 
-Upgrade your application to Filament 4 first, then run `composer require cwsps154/frontend-menu:^2.0`. The plugin options, config and database are unchanged.
+### From 1.x (Filament 3) or an earlier 2.0 pre-release
+
+Upgrade your application to Filament 4 first, then:
+
+1. **Back up your database.** On MySQL the upgrade migration is not atomic (DDL cannot be rolled back), so a failure half-way needs a restore.
+2. `composer require cwsps154/frontend-menu:^2.0`
+3. Publish the new migration:
+
+   ```shell
+   php artisan vendor:publish --tag=frontend-menu-migrations
+   ```
+
+   Already published migrations are skipped (never overwritten, never duplicated), so only the new `add_locations_and_translations_to_menus` migration is added.
+4. `php artisan migrate`. Your existing menus are moved to a default **Header** location, and their title and URL are kept as the default-language translation. No menu is lost.
+5. `php artisan frontend-menu:clear-cache`
+
+Run `php artisan frontend-menu:clear-cache` again whenever you change the `locales` config, or edit the menus tables directly in the database (changes made through the admin clear it for you).
 
 ## Installation
 
@@ -84,27 +100,102 @@ which contains these settings
 return [
     'menu-resource' => CWSPS154\FrontendMenu\Filament\Resources\MenuResource::class,
     'max-depth' => 3,
+
+    // Location key used when none is given (get_menus(), the Blade component).
+    'default-location' => 'header',
+
+    'cache' => [
+        'enabled' => true,
+        'store' => null, // null = the default cache store
+    ],
+
+    // Extra route-name patterns hidden from the route picker, e.g. ['admin.*'].
+    'route-exclude' => [],
+
+    // Languages, e.g. ['en', 'ar']; the first is the default.
+    // Empty or one entry = single-language mode.
+    'locales' => [],
 ];
 ```
 For More details about the widget check this package `solution-forest/filament-tree`
 
-`get_menus()` returns the active top-level menus in order, with their active children loaded (up to `max-depth` levels):
+You can also publish the views with `php artisan vendor:publish --tag=frontend-menu-views`, and the translations with `--tag=frontend-menu-translations`.
+
+## Locations
+
+Every menu item belongs to a **location**, such as a header or a footer. Manage them under **Menu Locations** in the admin (name, key, status). The location whose key matches `default-location` (`header` by default) is protected: its key cannot be changed and it cannot be deleted. A location that still has menu items cannot be deleted either; move or delete the items first. An inactive location renders nothing. A child item always lives in its parent's location.
+
+The Menus page shows a tab and a tree for each location.
+
+## Rendering a menu
+
+Use the Blade component:
+
+```blade
+<x-frontend-menu location="header" class="nav" />
+<x-frontend-menu location="footer" />
+```
+
+| Prop | Default | Description |
+| --- | --- | --- |
+| `location` | `default-location` config | Key of the location to render |
+| `class` | none | CSS class of the top-level `<ul>` (only `class` is forwarded to it; nested lists get none) |
+| `active-class` | `active` | Class on the `<li>` of the current page |
+| `trail-class` | `active-trail` | Class on the `<li>` of every ancestor of the current page |
+
+The current page is worked out on every request: the item whose link path equals the request path is active (the link also gets `aria-current="page"`); otherwise the item with the longest path that prefixes the request path. External, `#`, `mailto:` and `tel:` links are never active. The parents of the active item get the trail class. Only the menu data is cached, never the HTML, so active states are always correct.
+
+To change the markup, publish the views (`--tag=frontend-menu-views`) and edit `resources/views/vendor/frontend-menu/components/menu.blade.php` and `menu-items.blade.php`.
+
+### `get_menus($location)`
+
+For full control over the HTML, `get_menus()` returns the active top-level menus of a location (`null` = the default location) that are visible in the current language, in order, with their visible children loaded (up to `max-depth` levels). The result is cached.
 
 ```blade
 <ul>
-    @foreach (get_menus() as $menu)
+    @foreach (get_menus('footer') as $menu)
         <li>
-            <a href="{{ $menu->url }}" @if ($menu->target) target="_blank" @endif>{{ $menu->title }}</a>
+            <a href="{{ $menu->href }}" @if ($menu->target) target="_blank" @endif>{{ $menu->title }}</a>
             @if ($menu->children->isNotEmpty())
                 <ul>
                     @foreach ($menu->children as $child)
-                        <li><a href="{{ $child->url }}">{{ $child->title }}</a></li>
+                        <li><a href="{{ $child->href }}">{{ $child->title }}</a></li>
                     @endforeach
                 </ul>
             @endif
         </li>
     @endforeach
 </ul>
+```
+
+Use `$menu->href` for the final link: it is the URL, or the generated route URL.
+
+## Route links
+
+An item's **Link type** is either **URL** (free text, translatable) or **Route**: pick a named GET route and fill in its parameters. The link is generated with `route()`, so it follows your domain and URL changes. If the route or its parameters no longer resolve, the link renders as `#` and a warning is written to the log instead of breaking the page. Use `route-exclude` to hide route names from the picker (framework and admin routes are already hidden).
+
+## Languages
+
+Set the languages in the config:
+
+```php
+'locales' => ['en', 'ar'],
+```
+
+The first one is the default language. Titles and URLs of URL links become translatable: the admin shows a language switcher, and a front-end request shows the title in the current app locale (`app()->getLocale()`), falling back to the default language when it is not translated yet. The package registers the `lara-zeus/spatie-translatable` plugin on the panel for you (unless you already did); its own locale list is not used, `frontend-menu.locales` is. With no `locales`, or only one, the package runs in single-language mode and shows no language switcher or "Show only in" field.
+
+Run `php artisan frontend-menu:clear-cache` after changing `locales`.
+
+### Show only in
+
+With several languages, each item has a **Show only in** field. Leave it empty to show the item in every language, or pick the languages in which it should appear (for example a link that only makes sense in Arabic). Children of a hidden item are hidden with it.
+
+## Cache
+
+Menu trees are cached forever per location and language, and cleared automatically when a menu or location is saved, deleted or reordered. Disable it with `cache.enabled` or choose a store with `cache.store`. Clear it by hand with:
+
+```shell
+php artisan frontend-menu:clear-cache
 ```
 
 ## Screenshots

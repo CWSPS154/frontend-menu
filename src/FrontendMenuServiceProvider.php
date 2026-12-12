@@ -51,7 +51,7 @@ class FrontendMenuServiceProvider extends PackageServiceProvider
                                 'class' => DatabaseSeeder::class,
                             ]);
                         }
-                        $command->info('I hope this package will help you to manage frontend menu\'s');
+                        $command->info('I hope this package will help you to manage your frontend menus');
                         $command->askToStarRepoOnGitHub('CWSPS154/frontend-menu');
                     });
             });
