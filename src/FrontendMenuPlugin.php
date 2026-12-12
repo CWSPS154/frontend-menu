@@ -50,10 +50,10 @@ class FrontendMenuPlugin implements Plugin
         return app(static::class);
     }
 
-    protected function setAbility(mixed $ability, mixed $arguments = null): array|bool
+    protected function setAbility(mixed $ability, mixed $arguments = null): Closure|array|bool
     {
         if ($ability instanceof Closure) {
-            return $this->evaluate($ability);
+            return $ability;
         }
 
         if (is_string($ability) && ! is_null($arguments)) {
@@ -73,7 +73,7 @@ class FrontendMenuPlugin implements Plugin
         return $this;
     }
 
-    public function getCanViewAny(): array|bool
+    public function getCanViewAny(): Closure|array|bool
     {
         return $this->canViewAny;
     }
@@ -85,7 +85,7 @@ class FrontendMenuPlugin implements Plugin
         return $this;
     }
 
-    public function getCanCreate(): array|bool
+    public function getCanCreate(): Closure|array|bool
     {
         return $this->canCreate;
     }
@@ -97,7 +97,7 @@ class FrontendMenuPlugin implements Plugin
         return $this;
     }
 
-    public function getCanEdit(): array|bool
+    public function getCanEdit(): Closure|array|bool
     {
         return $this->canEdit;
     }
@@ -109,7 +109,7 @@ class FrontendMenuPlugin implements Plugin
         return $this;
     }
 
-    public function getCanDelete(): array|bool
+    public function getCanDelete(): Closure|array|bool
     {
         return $this->canDelete;
     }

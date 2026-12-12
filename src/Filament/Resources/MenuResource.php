@@ -8,6 +8,7 @@
 
 namespace CWSPS154\FrontendMenu\Filament\Resources;
 
+use Closure;
 use CWSPS154\FrontendMenu\Filament\Resources\MenuResource\Pages\ManageMenus;
 use CWSPS154\FrontendMenu\FrontendMenuServiceProvider;
 use CWSPS154\FrontendMenu\Models\Menu;
@@ -151,13 +152,28 @@ class MenuResource extends Resource
 
     public static function checkAccess(string $method, ?Model $record = null): bool
     {
-        $plugin = Filament::getCurrentPanel()?->getPlugin(FrontendMenuServiceProvider::$name);
+        $panel = Filament::getCurrentPanel();
+
+        if (! $panel?->hasPlugin(FrontendMenuServiceProvider::$name)) {
+            return false;
+        }
+
+        $plugin = $panel->getPlugin(FrontendMenuServiceProvider::$name);
         $access = $plugin->$method();
-        if (! empty($access) && is_array($access) && isset($access['ability'], $access['arguments'])) {
+
+        if ($access instanceof Closure) {
+            return (bool) $plugin->evaluate(
+                $access,
+                ['record' => $record],
+                $record ? [Model::class => $record, $record::class => $record] : [],
+            );
+        }
+
+        if (is_array($access) && isset($access['ability'], $access['arguments'])) {
             return Gate::allows($access['ability'], $access['arguments']);
         }
 
-        return $access;
+        return (bool) $access;
     }
 
     public static function canViewAny(): bool

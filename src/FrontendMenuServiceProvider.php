@@ -23,7 +23,6 @@ class FrontendMenuServiceProvider extends PackageServiceProvider
     {
         $package->name(self::$name)
             ->hasConfigFile()
-            ->hasViews()
             ->hasTranslations()
             ->hasMigrations(
                 [
@@ -53,7 +52,6 @@ class FrontendMenuServiceProvider extends PackageServiceProvider
 
     public function boot(): FrontendMenuServiceProvider
     {
-        $this->loadViewsFrom(__DIR__.'/../resources/views/vendor/filament-tree', 'filament-tree');
         require_once __DIR__.'/helper.php';
 
         return parent::boot();

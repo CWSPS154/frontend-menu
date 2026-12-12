@@ -1,6 +1,6 @@
 {
     "name": "cwsps154/frontend-menu",
-    "description": "A filament package for creating/updating/ordering frontend page menu's",
+    "description": "A filament package for creating/updating/ordering frontend page menus",
     "type": "library",
     "license": "MIT",
     "autoload": {
