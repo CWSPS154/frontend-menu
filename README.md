@@ -1,6 +1,8 @@
 
 # Filament Frontend Menu
 
+![Frontend Menu](screenshorts/code-with-sps-154-frontend-menu.jpg)
+
 A Filament plugin for creating, ordering and nesting your website's frontend menus.
 
 ## Requirements
@@ -234,9 +236,24 @@ php artisan frontend-menu:clear-cache
 
 ## Screenshots
 
-![Frontend Menu Screenshot Widget](screenshorts/frontend-menu.png)
+**Menu tree with location tabs**
 
-![Frontend Menu Screenshot Widget](screenshorts/widget.png)
+![Menu tree with location tabs](screenshorts/menu-tree.png)
 
-![Frontend Menu Screenshot Widget](screenshorts/list.png)
+**Linking to a named route**
 
+![Editing a menu item that links to a named route](screenshorts/menu-edit-route-link.png)
+
+**Translating menus**
+
+![The Menus page in Arabic, with untranslated items marked](screenshorts/menu-languages.png)
+
+**Menu locations**
+
+![The Menu Locations screen](screenshorts/menu-locations.png)
+
+**Rendered with `<x-frontend-menu>`**
+
+![A site header and footer rendered with the component](screenshorts/frontend-site.png)
+
+![The same menus in Arabic, right to left](screenshorts/frontend-site-arabic.png)
