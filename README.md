@@ -7,12 +7,23 @@ A Filament plugin for creating, ordering and nesting your website's frontend men
 
 | Package | PHP | Laravel | Filament |
 | --- | --- | --- | --- |
+| 3.x | 8.2+ | 11.28+ | 5 |
 | 2.x | 8.2+ | 11+ | 4 |
 | 1.x | 8.2+ | 10+ | 3 |
 
-Filament 3 projects should stay on `^1.0`.
+Filament 4 projects should stay on `^2.0`, Filament 3 projects on `^1.0`.
 
 ## Upgrading
+
+### From 2.x (Filament 4)
+
+Upgrade your application to Filament 5 first (see the [Filament upgrade guide](https://filamentphp.com/docs/5.x/upgrade-guide)), then:
+
+1. `composer require cwsps154/frontend-menu:^3.0`
+2. `php artisan filament:assets` (the tree widget's assets come from `solution-forest/filament-tree` 4.x)
+3. `php artisan frontend-menu:clear-cache`
+
+There are no database, config or API changes: 3.x is 2.x on Filament 5 (`solution-forest/filament-tree` ^4.0, `lara-zeus/spatie-translatable` ^2.2). If your panel registers `SpatieTranslatablePlugin` itself, note that lara-zeus 2.x only shows fallback-language values in table columns when you enable `->useFallbackLocale()`; the Menus table shows untranslated titles in the default language either way.
 
 ### From 1.x (Filament 3) or an earlier 2.0 pre-release
 
@@ -37,10 +48,15 @@ Run `php artisan frontend-menu:clear-cache` again whenever you change the `local
 
 ## Installation
 
-Install Using Composer
+Install Using Composer, picking the major for your Filament version:
 
 ```shell
-composer require cwsps154/frontend-menu
+# Filament 5
+composer require cwsps154/frontend-menu:^3.0
+# Filament 4
+composer require cwsps154/frontend-menu:^2.0
+# Filament 3
+composer require cwsps154/frontend-menu:^1.0
 ```
 Run
 

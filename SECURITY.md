@@ -4,6 +4,7 @@
 
 | Version | Filament | Security fixes |
 | --- | --- | --- |
+| 3.x | 5 | Yes |
 | 2.x | 4 | Yes |
 | 1.x (`1.x` branch) | 3 | Yes |
 
