@@ -13,6 +13,8 @@ namespace CWSPS154\FrontendMenu;
 use CWSPS154\FrontendMenu\Commands\ClearMenuCacheCommand;
 use CWSPS154\FrontendMenu\Database\Seeders\DatabaseSeeder;
 use CWSPS154\FrontendMenu\Support\MenuRepository;
+use CWSPS154\FrontendMenu\View\Components\FrontendMenu;
+use Illuminate\Support\Facades\Blade;
 use Spatie\LaravelPackageTools\Commands\InstallCommand;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
@@ -26,6 +28,7 @@ class FrontendMenuServiceProvider extends PackageServiceProvider
         $package->name(self::$name)
             ->hasConfigFile()
             ->hasTranslations()
+            ->hasViews()
             ->hasCommand(ClearMenuCacheCommand::class)
             ->hasMigrations(
                 [
@@ -57,6 +60,10 @@ class FrontendMenuServiceProvider extends PackageServiceProvider
     public function packageRegistered(): void
     {
         $this->app->singleton(MenuRepository::class);
+
+        $this->callAfterResolving('blade.compiler', function (): void {
+            Blade::component('frontend-menu', FrontendMenu::class);
+        });
     }
 
     public function boot(): FrontendMenuServiceProvider
