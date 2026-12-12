@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use RuntimeException;
 use SolutionForest\FilamentTree\Concern\ModelTree;
 use SolutionForest\FilamentTree\Support\Utils;
 use Spatie\Translatable\HasTranslations;
@@ -53,15 +54,70 @@ class Menu extends Model
 
     protected static function booted(): void
     {
-        // Menus created without a location (1.x-style code, forms without a location field)
-        // go to the default location.
-        static::creating(function (Menu $menu): void {
+        static::saving(function (Menu $menu): void {
+            // A child always lives in its parent's location, so one tree never spans two locations.
+            if (filled($menu->parent_id)) {
+                $parentLocationId = static::query()->whereKey($menu->parent_id)->value('menu_location_id');
+
+                if ($parentLocationId) {
+                    $menu->menu_location_id = $parentLocationId;
+                }
+            }
+
+            // Menus saved without a location (1.x-style code) go to the default location.
             if (blank($menu->menu_location_id)) {
                 $menu->menu_location_id = MenuLocation::query()
                     ->where('key', MenuLocation::defaultKey())
-                    ->value('id');
+                    ->value('id')
+                    ?? throw new RuntimeException(sprintf(
+                        'The default menu location [%s] does not exist. Create it under Menu Locations or change config frontend-menu.default-location.',
+                        MenuLocation::defaultKey(),
+                    ));
             }
         });
+
+        // Moving an item to another location moves its whole subtree with it.
+        static::updated(function (Menu $menu): void {
+            if (! $menu->wasChanged('menu_location_id')) {
+                return;
+            }
+
+            $descendantIds = $menu->descendantIds();
+
+            if ($descendantIds !== []) {
+                static::query()->whereKey($descendantIds)->update(['menu_location_id' => $menu->menu_location_id]);
+            }
+        });
+    }
+
+    /**
+     * Ids of every item below this one, at any depth.
+     *
+     * @return array<int, int>
+     */
+    public function descendantIds(): array
+    {
+        $ids = [];
+        $parentIds = [$this->getKey()];
+
+        while ($parentIds !== []) {
+            $parentIds = static::query()
+                ->whereIn('parent_id', $parentIds)
+                ->whereKeyNot([$this->getKey(), ...$ids])
+                ->pluck('id')
+                ->all();
+            $ids = [...$ids, ...$parentIds];
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Fallback language for missing translations (used by spatie/laravel-translatable).
+     */
+    public function getFallbackLocale(): string
+    {
+        return static::defaultLocale();
     }
 
     /**
