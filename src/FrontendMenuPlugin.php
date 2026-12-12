@@ -14,6 +14,7 @@ use Closure;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
 use Filament\Support\Concerns\EvaluatesClosures;
+use LaraZeus\SpatieTranslatable\SpatieTranslatablePlugin;
 
 class FrontendMenuPlugin implements Plugin
 {
@@ -38,6 +39,13 @@ class FrontendMenuPlugin implements Plugin
             in: __DIR__.'/Filament/Resources',
             for: 'CWSPS154\\FrontendMenu\\Filament\\Resources'
         );
+
+        // The Menus page's language switcher needs lara-zeus/spatie-translatable's plugin.
+        // Register it unless the host already did; its locale list isn't used, the menu
+        // resource reads config('frontend-menu.locales').
+        if (! $panel->hasPlugin('spatie-translatable')) {
+            $panel->plugin(SpatieTranslatablePlugin::make());
+        }
     }
 
     public function boot(Panel $panel): void

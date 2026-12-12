@@ -1,0 +1,143 @@
+<?php
+
+/*
+ * Copyright CWSPS154. All rights reserved.
+ * @auth CWSPS154
+ * @link  https://github.com/CWSPS154
+ */
+
+use CWSPS154\FrontendMenu\Models\Menu;
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+
+/*
+ * Upgrades the 1.x menus table: adds menu locations (existing menus go to the configured
+ * default location, "Header" unless `default-location` was changed first),
+ * route links and "show only in" languages, and makes title/url translatable JSON
+ * with the existing text stored under the default language.
+ */
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('menu_locations', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('key')->unique();
+            $table->boolean('status')->default(true);
+            $table->timestamps();
+        });
+
+        $key = (string) config('frontend-menu.default-location', 'header');
+
+        $headerId = DB::table('menu_locations')->insertGetId([
+            'name' => $key === 'header' ? 'Header' : Str::headline($key),
+            'key' => $key,
+            'status' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        Schema::table('menus', function (Blueprint $table) {
+            $table->unsignedBigInteger('menu_location_id')->nullable()->after('id');
+            $table->string('link_type')->default(Menu::LINK_URL);
+            $table->string('route_name')->nullable();
+            $table->json('route_parameters')->nullable();
+            $table->json('locales')->nullable();
+            $table->json('title_translations')->nullable();
+            $table->json('url_translations')->nullable();
+        });
+
+        $locale = Menu::defaultLocale();
+        $toJson = fn (?string $value): ?string => $value === null
+            ? null
+            : json_encode([$locale => $value], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        DB::table('menus')->select(['id', 'title', 'url'])->orderBy('id')
+            ->chunkById(200, function ($rows) use ($toJson) {
+                foreach ($rows as $row) {
+                    DB::table('menus')->where('id', $row->id)->update([
+                        'title_translations' => $toJson($row->title),
+                        'url_translations' => $toJson($row->url),
+                    ]);
+                }
+            });
+
+        Schema::table('menus', function (Blueprint $table) {
+            $table->dropColumn(['title', 'url']);
+        });
+
+        Schema::table('menus', function (Blueprint $table) {
+            $table->renameColumn('title_translations', 'title');
+            $table->renameColumn('url_translations', 'url');
+        });
+
+        DB::table('menus')->update(['menu_location_id' => $headerId]);
+
+        Schema::table('menus', function (Blueprint $table) {
+            $table->unsignedBigInteger('menu_location_id')->nullable(false)->change();
+            $table->json('title')->nullable(false)->change();
+        });
+
+        Schema::table('menus', function (Blueprint $table) {
+            $table->index('menu_location_id');
+            $table->foreign('menu_location_id')->references('id')->on('menu_locations')->restrictOnDelete();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('menus', function (Blueprint $table) {
+            $table->dropForeign(['menu_location_id']);
+            $table->dropIndex(['menu_location_id']);
+        });
+
+        Schema::table('menus', function (Blueprint $table) {
+            $table->dropColumn(['menu_location_id', 'link_type', 'route_name', 'route_parameters', 'locales']);
+            $table->string('title_text')->nullable();
+            $table->string('url_text')->nullable();
+        });
+
+        $locale = Menu::defaultLocale();
+        $toText = function (?string $json) use ($locale): ?string {
+            if ($json === null) {
+                return null;
+            }
+
+            $translations = json_decode($json, true);
+            if (! is_array($translations)) {
+                return $json;
+            }
+
+            return $translations[$locale] ?? collect($translations)->first(fn ($text) => filled($text));
+        };
+
+        DB::table('menus')->select(['id', 'title', 'url'])->orderBy('id')
+            ->chunkById(200, function ($rows) use ($toText) {
+                foreach ($rows as $row) {
+                    DB::table('menus')->where('id', $row->id)->update([
+                        'title_text' => $toText($row->title) ?? '',
+                        'url_text' => $toText($row->url),
+                    ]);
+                }
+            });
+
+        Schema::table('menus', function (Blueprint $table) {
+            $table->dropColumn(['title', 'url']);
+        });
+
+        Schema::table('menus', function (Blueprint $table) {
+            $table->renameColumn('title_text', 'title');
+            $table->renameColumn('url_text', 'url');
+        });
+
+        Schema::table('menus', function (Blueprint $table) {
+            $table->string('title')->nullable(false)->change();
+        });
+
+        Schema::dropIfExists('menu_locations');
+    }
+};
