@@ -175,6 +175,10 @@ class MenuResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('title')
                     ->label(__('frontend-menu::menu.title'))
+                    // lara-zeus/spatie-translatable 2.x gives every column a state resolver that
+                    // skips the fallback language unless the panel enables it; untranslated items
+                    // must still show the default-language title (marked below).
+                    ->state(fn (Menu $record, $livewire): ?string => $record->getTranslation('title', static::activeLocale($livewire)))
                     ->searchable()
                     ->color(fn (Menu $record, $livewire): ?string => static::isUntranslated($record, $livewire) ? 'gray' : null)
                     ->tooltip(fn (Menu $record, $livewire): ?string => static::isUntranslated($record, $livewire)
