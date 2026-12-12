@@ -27,8 +27,11 @@ Upgrade your application to Filament 4 first, then:
    ```
 
    Already published migrations are skipped (never overwritten, never duplicated), so only the new `add_locations_and_translations_to_menus` migration is added.
-4. `php artisan migrate`. Your existing menus are moved to a default **Header** location, and their title and URL are kept as the default-language translation. No menu is lost.
-5. `php artisan frontend-menu:clear-cache`
+4. **Before migrating**, set `locales` and `default-location` in `config/frontend-menu.php` if you need them (see [Languages](#languages)). The first `locales` entry must be the language your existing menu text is written in: the migration stores every title and URL under it.
+5. `php artisan migrate`. Your existing menus are moved to the `default-location` (a **Header** location with key `header` unless you changed it), and their title and URL are kept as the default-language translation. No menu is lost.
+6. `php artisan frontend-menu:clear-cache`
+
+`menus.title` and `menus.url` are now JSON columns holding one value per language (`{"en": "About"}`). Code that reads them through the `Menu` model keeps working (`$menu->title` is the text in the current language), but raw queries change: use `where('title->en', 'About')` instead of `where('title', 'About')`, and decode the JSON when reading `DB::table('menus')` rows. Use `$menu->href` rather than `$menu->url` for links (see [Route links](#route-links)).
 
 Run `php artisan frontend-menu:clear-cache` again whenever you change the `locales` config, or edit the menus tables directly in the database (changes made through the admin clear it for you).
 
@@ -170,6 +173,8 @@ For full control over the HTML, `get_menus()` returns the active top-level menus
 
 Use `$menu->href` for the final link: it is the URL, or the generated route URL.
 
+URLs may be relative paths (`/about`, `about`), `#anchors`, `?queries`, or `http:`, `https:`, `mailto:` and `tel:` links. The admin form rejects any other scheme (such as `javascript:`), and `$menu->href` renders such a URL as `#` if one reaches the database another way, so `get_menus()` templates are protected too.
+
 ## Route links
 
 An item's **Link type** is either **URL** (free text, translatable) or **Route**: pick a named GET route and fill in its parameters. The link is generated with `route()`, so it follows your domain and URL changes. If the route or its parameters no longer resolve, the link renders as `#` and a warning is written to the log instead of breaking the page. Use `route-exclude` to hide route names from the picker (framework and admin routes are already hidden).
@@ -182,7 +187,20 @@ Set the languages in the config:
 'locales' => ['en', 'ar'],
 ```
 
-The first one is the default language. Titles and URLs of URL links become translatable: the admin shows a language switcher, and a front-end request shows the title in the current app locale (`app()->getLocale()`), falling back to the default language when it is not translated yet. The package registers the `lara-zeus/spatie-translatable` plugin on the panel for you (unless you already did); its own locale list is not used, `frontend-menu.locales` is. With no `locales`, or only one, the package runs in single-language mode and shows no language switcher or "Show only in" field.
+The first one is the default language. **It must be the language your existing menu text is written in**: set it before running the upgrade migration (which stores existing text under it), and don't change it later without translating the menus into the new first language. If an item has no text in the requested or the default language, the first language that has text is shown instead, so a menu never renders blank, but it will be in the wrong language until translated.
+
+Titles and URLs of URL links become translatable: the admin shows a language switcher, and a front-end request shows the title in the current app locale (`app()->getLocale()`), falling back to the default language when it is not translated yet. The package registers the `lara-zeus/spatie-translatable` plugin on the panel for you; its own locale list is not used, `frontend-menu.locales` is. If you register `SpatieTranslatablePlugin` yourself (to configure it for other resources), list it **before** `FrontendMenuPlugin`, which then sees it and does not add its own:
+
+```php
+$panel->plugins([
+    SpatieTranslatablePlugin::make()->defaultLocales(['en', 'ar']),
+    FrontendMenuPlugin::make(),
+]);
+```
+
+Listed after it, your instance replaces the default one `FrontendMenuPlugin` added (both use the id `spatie-translatable`), so your settings still apply; listing it first just avoids creating the unused default. Leave its `useFallbackLocale()` off: with it on, an untranslated language tab opens pre-filled with text from another language, and saving stores that text as the translation.
+
+With no `locales`, or only one, the package runs in single-language mode and shows no language switcher or "Show only in" field. Text is then always stored and read under the default language (the single `locales` entry, else `app.fallback_locale`), whatever the app locale, including items created in code (`Menu::create()`, seeders).
 
 Run `php artisan frontend-menu:clear-cache` after changing `locales`.
 
