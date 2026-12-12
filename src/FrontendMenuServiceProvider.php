@@ -10,7 +10,11 @@ declare(strict_types=1);
 
 namespace CWSPS154\FrontendMenu;
 
+use CWSPS154\FrontendMenu\Commands\ClearMenuCacheCommand;
 use CWSPS154\FrontendMenu\Database\Seeders\DatabaseSeeder;
+use CWSPS154\FrontendMenu\Support\MenuRepository;
+use CWSPS154\FrontendMenu\View\Components\FrontendMenu;
+use Illuminate\Support\Facades\Blade;
 use Spatie\LaravelPackageTools\Commands\InstallCommand;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
@@ -24,9 +28,12 @@ class FrontendMenuServiceProvider extends PackageServiceProvider
         $package->name(self::$name)
             ->hasConfigFile()
             ->hasTranslations()
+            ->hasViews()
+            ->hasCommand(ClearMenuCacheCommand::class)
             ->hasMigrations(
                 [
                     'create_menus',
+                    'add_locations_and_translations_to_menus',
                 ]
             )
             ->hasInstallCommand(function (InstallCommand $command) {
@@ -44,10 +51,19 @@ class FrontendMenuServiceProvider extends PackageServiceProvider
                                 'class' => DatabaseSeeder::class,
                             ]);
                         }
-                        $command->info('I hope this package will help you to manage frontend menu\'s');
+                        $command->info('I hope this package will help you to manage your frontend menus');
                         $command->askToStarRepoOnGitHub('CWSPS154/frontend-menu');
                     });
             });
+    }
+
+    public function packageRegistered(): void
+    {
+        $this->app->singleton(MenuRepository::class);
+
+        $this->callAfterResolving('blade.compiler', function (): void {
+            Blade::component('frontend-menu', FrontendMenu::class);
+        });
     }
 
     public function boot(): FrontendMenuServiceProvider
