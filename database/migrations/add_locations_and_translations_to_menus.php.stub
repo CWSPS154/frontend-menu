@@ -11,9 +11,11 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 /*
- * Upgrades the 1.x menus table: adds menu locations (existing menus go to "Header"),
+ * Upgrades the 1.x menus table: adds menu locations (existing menus go to the configured
+ * default location, "Header" unless `default-location` was changed first),
  * route links and "show only in" languages, and makes title/url translatable JSON
  * with the existing text stored under the default language.
  */
@@ -29,9 +31,11 @@ return new class extends Migration
             $table->timestamps();
         });
 
+        $key = (string) config('frontend-menu.default-location', 'header');
+
         $headerId = DB::table('menu_locations')->insertGetId([
-            'name' => 'Header',
-            'key' => 'header',
+            'name' => $key === 'header' ? 'Header' : Str::headline($key),
+            'key' => $key,
             'status' => true,
             'created_at' => now(),
             'updated_at' => now(),

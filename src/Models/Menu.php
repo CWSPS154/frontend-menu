@@ -23,7 +23,10 @@ use Spatie\Translatable\HasTranslations;
 
 class Menu extends Model
 {
-    use HasTranslations;
+    use HasTranslations {
+        getLocale as protected translationLocaleOrAppLocale;
+        normalizeLocale as protected spatieNormalizeLocale;
+    }
     use ModelTree;
 
     public const MENU = 'menu';
@@ -39,6 +42,9 @@ class Menu extends Model
     public const LINK_URL = 'url';
 
     public const LINK_ROUTE = 'route';
+
+    /** URL schemes a URL link may use; anything else (javascript:, data:, ...) renders as '#'. */
+    public const SAFE_URL_SCHEMES = ['http', 'https', 'mailto', 'tel'];
 
     /** @var array<int, string> */
     public array $translatable = ['title', 'url'];
@@ -144,6 +150,58 @@ class Menu extends Model
     }
 
     /**
+     * Translation language of this model. In single-language mode always the default language, so
+     * text written by code (Menu::create(), seeders) lands where the admin edits it, whatever the
+     * app locale is. With several languages: the pinned language (setLocale()), else the app's.
+     */
+    public function getLocale(): string
+    {
+        return static::isMultilingual() ? $this->translationLocaleOrAppLocale() : static::defaultLocale();
+    }
+
+    /**
+     * Like spatie's, but when neither the requested nor the default language has text, fall back
+     * to the first language that does (e.g. after the first `locales` entry was changed), instead
+     * of an empty title and a '#' link.
+     */
+    protected function normalizeLocale(string $key, string $locale, bool $useFallbackLocale): string
+    {
+        $normalized = $this->spatieNormalizeLocale($key, $locale, $useFallbackLocale);
+
+        if (! $useFallbackLocale) {
+            return $normalized;
+        }
+
+        $translated = $this->getTranslatedLocales($key);
+
+        return in_array($normalized, $translated, true) ? $normalized : ($translated[0] ?? $normalized);
+    }
+
+    /**
+     * More than one language configured: translatable admin and "Show only in".
+     */
+    public static function isMultilingual(): bool
+    {
+        return count((array) config('frontend-menu.locales', [])) > 1;
+    }
+
+    /**
+     * Whether a URL link is safe to print in an href: relative paths, '#...', '?...', and the
+     * SAFE_URL_SCHEMES. Blocks javascript:, data:, vbscript: and any other scheme.
+     */
+    public static function isSafeUrl(string $url): bool
+    {
+        // Browsers ignore control characters and whitespace in a scheme ("java\tscript:").
+        $normalized = (string) preg_replace('/[\x00-\x20\x7F]+/', '', $url);
+
+        if (! preg_match('/^([a-z][a-z0-9+.\-]*):/i', $normalized, $matches)) {
+            return true;
+        }
+
+        return in_array(strtolower($matches[1]), self::SAFE_URL_SCHEMES, true);
+    }
+
+    /**
      * Language that untranslated text belongs to: the first configured locale, else the app fallback.
      */
     public static function defaultLocale(): string
@@ -176,8 +234,9 @@ class Menu extends Model
     }
 
     /**
-     * Where this item links to. A URL item uses its URL in the current language (falling back to the
-     * default language); a route item uses its named route. Never throws: a broken route gives '#'.
+     * Where this item links to. A URL item uses its URL in the model's language (falling back to the
+     * default language); a route item uses its named route. Never throws: a broken route or an
+     * unsafe URL scheme gives '#'.
      */
     protected function href(): Attribute
     {
@@ -197,9 +256,10 @@ class Menu extends Model
                 }
             }
 
-            $url = $this->getTranslation('url', app()->getLocale());
+            // The model's language, so a tree pinned to a language gets its URLs too.
+            $url = (string) $this->getTranslation('url', $this->getLocale());
 
-            return filled($url) ? (string) $url : '#';
+            return filled($url) && static::isSafeUrl($url) ? $url : '#';
         });
     }
 

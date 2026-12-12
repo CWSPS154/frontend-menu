@@ -13,6 +13,7 @@ return [
     'parent' => 'Parent',
     'order' => 'Order',
     'url' => 'URL',
+    'url.unsafe' => 'Use a relative path (/about), #anchor, ?query, or an http(s):, mailto: or tel: link.',
     'target' => 'Open In New Page',
     'status' => 'Status',
     'created.at' => 'Created At',

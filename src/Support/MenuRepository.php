@@ -19,10 +19,14 @@ use SolutionForest\FilamentTree\Support\Utils;
 
 /**
  * Reads a location's menu tree for one language, cached forever until a menu or location changes.
- * Caches the data tree (models with their children loaded), never rendered HTML.
+ * Caches the data tree as plain arrays (raw attributes plus nested children), never models or
+ * rendered HTML, so it works with any cache store, including `serializable_classes => false`.
  */
 class MenuRepository
 {
+    /** Bump when the cached payload shape changes; older entries are rebuilt. */
+    protected const PAYLOAD_VERSION = 1;
+
     /**
      * Active top-level items of an active location that are visible in the language, in order,
      * with their visible children loaded up to the configured depth.
@@ -40,10 +44,19 @@ class MenuRepository
             return $this->build($locationKey, $locale);
         }
 
-        return $this->cache()->rememberForever(
-            $this->cacheKey($locationKey, $locale),
-            fn (): Collection => $this->build($locationKey, $locale),
-        );
+        $cache = $this->cache();
+        $key = $this->cacheKey($locationKey, $locale);
+
+        // Anything that isn't a payload we wrote (a 2.0 pre-release Collection, an
+        // __PHP_Incomplete_Class, junk) is rebuilt and overwritten instead of crashing the page.
+        $menus = $this->fromPayload($cache->get($key), $locale);
+
+        if ($menus === null) {
+            $menus = $this->build($locationKey, $locale);
+            $cache->forever($key, $this->toPayload($menus));
+        }
+
+        return $menus;
     }
 
     /**
@@ -137,6 +150,69 @@ class MenuRepository
                 ->orWhereJsonLength('locales', 0)
                 ->orWhereJsonContains('locales', $locale))
             ->orderBy('order');
+    }
+
+    /**
+     * @return array{version: int, items: array<int, array<string, mixed>>}
+     */
+    protected function toPayload(Collection $menus): array
+    {
+        return ['version' => self::PAYLOAD_VERSION, 'items' => $this->itemsToArray($menus)];
+    }
+
+    /**
+     * @return array<int, array{attributes: array<string, mixed>, children: array<int, mixed>|null}>
+     */
+    protected function itemsToArray(Collection $menus): array
+    {
+        return $menus->map(fn (Menu $menu): array => [
+            'attributes' => $menu->getAttributes(),
+            // null = children not loaded (the deepest level), so rendering never lazy-loads them.
+            'children' => $menu->relationLoaded('children') ? $this->itemsToArray($menu->children) : null,
+        ])->values()->all();
+    }
+
+    /**
+     * Models rebuilt from a cached payload without queries, or null when it isn't a valid payload.
+     */
+    protected function fromPayload(mixed $payload, string $locale): ?Collection
+    {
+        if (! is_array($payload) || ($payload['version'] ?? null) !== self::PAYLOAD_VERSION || ! is_array($payload['items'] ?? null)) {
+            return null;
+        }
+
+        return $this->itemsFromArray($payload['items'], $locale);
+    }
+
+    /**
+     * @param  array<mixed>  $items
+     */
+    protected function itemsFromArray(array $items, string $locale): ?Collection
+    {
+        $menus = new Collection;
+
+        foreach ($items as $item) {
+            if (! is_array($item) || ! is_array($item['attributes'] ?? null) || ! array_key_exists('children', $item)) {
+                return null;
+            }
+
+            $menu = (new Menu)->newFromBuilder($item['attributes']);
+            $menu->setLocale($locale);
+
+            if ($item['children'] !== null) {
+                $children = is_array($item['children']) ? $this->itemsFromArray($item['children'], $locale) : null;
+
+                if ($children === null) {
+                    return null;
+                }
+
+                $menu->setRelation('children', $children);
+            }
+
+            $menus->push($menu);
+        }
+
+        return $menus;
     }
 
     /**

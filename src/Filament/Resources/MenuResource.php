@@ -113,7 +113,14 @@ class MenuResource extends Resource
                 ->label(__('frontend-menu::menu.url'))
                 ->required(fn (Get $get): bool => ! $isRoute($get))
                 ->visible(fn (Get $get): bool => ! $isRoute($get))
-                ->maxLength(255),
+                ->maxLength(255)
+                ->rules([
+                    fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                        if (is_string($value) && ! Menu::isSafeUrl($value)) {
+                            $fail(__('frontend-menu::menu.url.unsafe'));
+                        }
+                    },
+                ]),
             Forms\Components\Select::make('route_name')
                 ->label(__('frontend-menu::menu.route'))
                 ->options(fn (): array => RouteOptions::all())
@@ -238,7 +245,7 @@ class MenuResource extends Resource
      */
     public static function isMultilingual(): bool
     {
-        return count((array) config('frontend-menu.locales', [])) > 1;
+        return Menu::isMultilingual();
     }
 
     /**
